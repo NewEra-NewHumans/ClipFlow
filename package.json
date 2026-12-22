@@ -58,8 +58,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "golsaysea",
-        "repo": "videokit-Y",
+        "owner": "NewEra-NewHumans",
+        "repo": "ClipFlow",
         "channel": "latest"
       }
     ],
