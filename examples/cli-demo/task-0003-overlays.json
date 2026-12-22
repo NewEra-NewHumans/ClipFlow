@@ -1,0 +1,41 @@
+{
+  "id": "demo-overlay-scroll-01",
+  "engine": "wysiwyg",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "quality": "medium",
+  "crf": 23,
+  "audioBitrate": "128k",
+  "bgPath": "./heaven-0001.png",
+  "audioPath": "./0001.mp3",
+  "srtPath": "./0001.srt",
+  "intro_preset": "cardinal_snow_pine",
+  "show_subtitle": false,
+  "scroll_title": "MORNING PRAYER",
+  "scroll_text": "Be still and know that Peace dwells within you.\nWalk in grace today and let gratitude lead.",
+  "overlays": [
+    {
+      "id": "ov_scroll_main",
+      "type": "scroll",
+      "preset": "sc-01",
+      "scroll_title": "MORNING PRAYER",
+      "content": "Be still and know that Peace dwells within you.\nWalk in grace today and let gratitude lead.",
+      "font_family": "Arimo",
+      "scroll_end_auto": true
+    },
+    {
+      "id": "ov_card_header",
+      "type": "textcard",
+      "title": "Daily Verse",
+      "body": "Peace be with you.",
+      "footer": "Amen.",
+      "x": 60,
+      "y": 140,
+      "w": 960,
+      "h": 260,
+      "start": 0,
+      "end": 12
+    }
+  ]
+}

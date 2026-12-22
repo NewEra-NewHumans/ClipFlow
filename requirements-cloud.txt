@@ -1,0 +1,6 @@
+# VideoKit Cloud Distributed Runner Dependencies (Kaggle / Colab / GitLab CI / CircleCI)
+# Install via: pip install -r requirements-cloud.txt
+faster-whisper>=1.1.0
+gspread>=6.1.0
+google-auth>=2.35.0
+google-api-python-client>=2.150.0

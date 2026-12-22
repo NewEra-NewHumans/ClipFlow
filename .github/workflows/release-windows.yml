@@ -1,0 +1,315 @@
+name: Release Windows, macOS and Linux
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHON_EMBED_VERSION: '3.11.9'
+jobs:
+  build-windows:
+    name: 🪟 Windows (x64)
+    runs-on: windows-latest
+    
+    steps:
+      - name: 📥 检出代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      
+      - name: 📦 设置 Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      
+      - name: 🐍 下载 Python Embedded
+        shell: pwsh
+        run: |
+          $pythonUrl = "https://www.python.org/ftp/python/${{ env.PYTHON_EMBED_VERSION }}/python-${{ env.PYTHON_EMBED_VERSION }}-embed-amd64.zip"
+          $pythonZip = "python-embed.zip"
+          
+          Write-Host "📥 下载 Python Embedded from $pythonUrl"
+          Invoke-WebRequest -Uri $pythonUrl -OutFile $pythonZip
+          
+          # 创建目录并解压
+          New-Item -ItemType Directory -Force -Path "vendor/windows/python"
+          Expand-Archive -Path $pythonZip -DestinationPath "vendor/windows/python" -Force
+          Remove-Item $pythonZip
+          
+          # 修改 python311._pth 启用 site-packages
+          $pthFile = "vendor/windows/python/python311._pth"
+          @"
+          python311.zip
+          .
+          Lib/site-packages
+          import site
+          "@ | Set-Content $pthFile -Encoding UTF8
+          
+          Write-Host "📄 python311._pth 内容:"
+          Get-Content $pthFile
+          
+          # 下载 get-pip.py 并直接解压内置 pip 到 site-packages（规避 pip 26.3 在 Windows 下 get-pip.py 自修改拦截报错）
+          Write-Host "📥 下载 get-pip.py"
+          Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile "vendor/windows/python/get-pip.py"
+          
+          # 创建 site-packages 目录
+          New-Item -ItemType Directory -Force -Path "vendor/windows/python/Lib/site-packages"
+          
+          # 解压 get-pip.py 内置的 pip 到 Lib/site-packages
+          Write-Host "🔧 安装 pip 到 Lib/site-packages"
+          $gpContent = Get-Content "vendor/windows/python/get-pip.py" -Raw
+          $gpContent = $gpContent.Replace("pip_zip.extractall(tmpdir)", "pip_zip.extractall('vendor/windows/python/Lib/site-packages')")
+          $gpContent = $gpContent.Replace("bootstrap(tmpdir=tmpdir)", "print('pip extracted to site-packages OK')")
+          Set-Content "vendor/windows/python/get-pip.py" -Value $gpContent -Encoding UTF8
+          & "vendor/windows/python/python.exe" "vendor/windows/python/get-pip.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item "vendor/windows/python/get-pip.py" -Force -ErrorAction SilentlyContinue
+          & "vendor/windows/python/python.exe" -m pip --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          # 安装依赖到 site-packages
+          Write-Host "🔧 安装 Python 依赖"
+          & "vendor/windows/python/python.exe" -m pip install -r requirements-edge.txt yt-dlp requests --target "vendor/windows/python/Lib/site-packages" --no-warn-script-location
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          # 验证依赖安装
+          Write-Host "🔍 验证 Edge TTS 与 yt-dlp 安装:"
+          & "vendor/windows/python/python.exe" -c "import edge_tts, yt_dlp; print('Edge TTS runtime OK')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          
+          Write-Host "✅ Python Embedded 安装完成"
+          dir "vendor/windows/python"
+          dir "vendor/windows/python/Lib/site-packages"
+      
+      - name: 📥 下载 FFmpeg (Windows)
+        shell: pwsh
+        run: |
+          $ffmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+          $ffmpegZip = "ffmpeg.zip"
+          
+          Write-Host "📥 下载 FFmpeg from $ffmpegUrl"
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegZip
+          
+          # 解压到临时目录
+          Expand-Archive -Path $ffmpegZip -DestinationPath "ffmpeg-temp" -Force
+          
+          # 创建目标目录并移动文件
+          New-Item -ItemType Directory -Force -Path "vendor/windows/ffmpeg/bin"
+          
+          # 找到解压后的目录（名称可能包含版本号）
+          $extractedDir = Get-ChildItem -Path "ffmpeg-temp" -Directory | Select-Object -First 1
+          Copy-Item "$($extractedDir.FullName)/bin/ffmpeg.exe" "vendor/windows/ffmpeg/bin/"
+          Copy-Item "$($extractedDir.FullName)/bin/ffprobe.exe" "vendor/windows/ffmpeg/bin/"
+          Copy-Item "$($extractedDir.FullName)/LICENSE.txt" "vendor/windows/ffmpeg/" -ErrorAction Stop
+          
+          # 清理
+          Remove-Item $ffmpegZip
+          Remove-Item -Recurse -Force "ffmpeg-temp"
+          
+          Write-Host "✅ FFmpeg 安装完成"
+          dir "vendor/windows/ffmpeg/bin"
+      
+      - name: 🔧 安装 Node 依赖
+        run: npm ci
+      
+      - name: Test compatibility and security
+        run: |
+          node scripts/check-security-boundaries.cjs
+          node scripts/check-safe-extract.cjs
+          node scripts/check-batch-preview-follow.cjs
+          node scripts/check-scroll-preset-duration.cjs
+          node scripts/check-queue-features.cjs
+          node scripts/check-edge-tts.cjs
+      - name: 🏗️ 构建前端
+        run: npm run build
+      
+      - name: 📦 打包 Windows x64
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Include release notes
+        shell: pwsh
+        run: Copy-Item docs/RELEASE_4.4.43.md dist-electron/RELEASE_NOTES.md
+      - name: 📤 上传 Windows 产物
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-builds
+          path: |
+            dist-electron/*.zip
+            dist-electron/*.exe
+            dist-electron/*.yml
+            dist-electron/RELEASE_NOTES.md
+            dist-electron/*.blockmap
+          retention-days: 30
+
+  build-mac-x64:
+    name: 🍎 macOS (x64)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/package-mac
+        with:
+          arch: x64
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  build-mac-arm64:
+    name: 🍎 macOS (arm64 · macos-15)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/package-mac
+        with:
+          arch: arm64
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  build-mac-arm64-fallback:
+    name: 🍎 macOS (arm64 · macos-26 fallback)
+    needs: [build-mac-arm64]
+    if: ${{ always() && !cancelled() && (needs.build-mac-arm64.result == 'failure' || needs.build-mac-arm64.result == 'cancelled') }}
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/package-mac
+        with:
+          arch: arm64
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  build-linux:
+    name: 🐧 Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 检出代码
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 📦 设置 Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: 🐍 设置 Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: 📥 下载 FFmpeg (Linux)
+        run: |
+          mkdir -p vendor/linux/ffmpeg/bin
+          wget -q https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
+          tar -xf ffmpeg-master-latest-linux64-gpl.tar.xz
+          FFMPEG_DIR=$(find . -maxdepth 1 -type d -name "ffmpeg-*" | head -n 1)
+          cp "$FFMPEG_DIR/bin/ffmpeg" vendor/linux/ffmpeg/bin/
+          cp "$FFMPEG_DIR/bin/ffprobe" vendor/linux/ffmpeg/bin/
+          if [ -f "$FFMPEG_DIR/LICENSE.txt" ]; then cp "$FFMPEG_DIR/LICENSE.txt" vendor/linux/ffmpeg/; fi
+          chmod +x vendor/linux/ffmpeg/bin/*
+          rm -rf ffmpeg-master-latest-linux64-gpl.tar.xz "$FFMPEG_DIR"
+          ls -la vendor/linux/ffmpeg/bin/
+      - name: 🔧 安装 Node 依赖
+        run: npm ci
+      - name: Test compatibility and security
+        run: |
+          node scripts/check-security-boundaries.cjs
+          node scripts/check-safe-extract.cjs
+          node scripts/check-batch-preview-follow.cjs
+          node scripts/check-scroll-preset-duration.cjs
+          node scripts/check-queue-features.cjs
+          node scripts/check-edge-tts.cjs
+      - name: 🏗️ 构建前端
+        run: npm run build
+      - name: 📦 打包 Linux x64
+        run: npx electron-builder --linux --x64 --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📤 上传 Linux 产物
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-builds
+          path: |
+            dist-electron/*.AppImage
+            dist-electron/*.deb
+            dist-electron/*.tar.gz
+            dist-electron/*.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  create-release:
+    name: 📢 创建 GitHub Release
+    needs: [build-windows, build-mac-x64, build-mac-arm64, build-mac-arm64-fallback, build-linux]
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build-windows.result == 'success' &&
+      needs.build-linux.result == 'success' &&
+      needs.build-mac-x64.result == 'success' &&
+      (needs.build-mac-arm64.result == 'success' || needs.build-mac-arm64-fallback.result == 'success') }}
+
+    permissions:
+      id-token: write
+      contents: write
+      attestations: write
+    
+    steps:
+      - name: 📥 下载所有产物
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: all-builds
+          merge-multiple: true
+      
+      - name: 📋 列出文件
+        run: ls -la all-builds/
+
+      - name: 🧹 清理多余文件
+        run: |
+          rm -f all-builds/builder-debug.yml
+
+      - name: Merge macOS update metadata
+        run: |
+          python3 - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          root = Path('all-builds')
+          intel = json.loads((root / 'latest-mac-x64.json').read_text())
+          arm = json.loads((root / 'latest-mac-arm64.json').read_text())
+          assert intel['version'] == arm['version']
+          intel['files'] += arm['files']
+          for entry in intel['files']:
+              assert (root / entry['url']).is_file(), entry['url']
+          (root / 'latest-mac.yml').write_text(json.dumps(intel, indent=2) + '\n')
+          for file in root.glob('latest-mac-*.json'):
+              file.unlink()
+          # 若为预测试版 (如 v4.6.0-beta)，双向同步生成 beta*.yml 与 latest*.yml
+          if '-' in str(intel.get('version', '')):
+              for src_name, dst_name in [
+                  ('latest.yml', 'beta.yml'),
+                  ('beta.yml', 'latest.yml'),
+                  ('latest-mac.yml', 'beta-mac.yml'),
+                  ('beta-mac.yml', 'latest-mac.yml'),
+                  ('latest-linux.yml', 'beta-linux.yml'),
+                  ('beta-linux.yml', 'latest-linux.yml'),
+              ]:
+                  src_path = root / src_name
+                  dst_path = root / dst_name
+                  if src_path.is_file() and not dst_path.is_file():
+                      shutil.copyfile(src_path, dst_path)
+          PY
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd all-builds
+          sha256sum * > ../checksums.sha256
+          mv ../checksums.sha256 .
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: 'all-builds/*'
+      
+      - name: 🎉 创建 Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: all-builds/*
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body_path: all-builds/RELEASE_NOTES.md

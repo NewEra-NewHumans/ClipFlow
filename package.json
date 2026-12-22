@@ -1,0 +1,293 @@
+{
+  "name": "clipflow",
+  "version": "1.0.0",
+  "description": "ClipFlow - 视频工坊：批量音频生成、Reels视频制作、智能字幕与多媒体转换",
+  "author": {
+    "name": "TimCode",
+    "email": "videokit@example.com"
+  },
+  "main": "electron/main.js",
+  "bin": {
+    "videokit-cli": "bin/videokit-cli.cjs",
+    "videokit-web": "bin/videokit-web-server.cjs",
+    "videokit-mcp": "bin/videokit-mcp-server.cjs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/pre-build-check.js",
+    "build": "vite build",
+    "build:web": "vite build",
+    "start:web": "node bin/videokit-web-server.cjs",
+    "build:desktop": "npm run build && electron-builder",
+    "build:all": "npm run build && echo '✅ 网站版本已生成到 dist/' && electron-builder && echo '✅ 桌面版本已生成到 dist-electron/'",
+    "electron:dev": "node scripts/dev-desktop.cjs",
+    "electron:build": "npm run build && electron-builder",
+    "start": "npm run electron:dev",
+    "test": "node --test tests/*.test.js",
+    "check:controls": "node scripts/verify-ui-controls.cjs",
+    "pack:mac-arm64": "npm run build && electron-builder --mac --arm64 -c.mac.artifactName=\"\\${productName}-\\${version}-macOS M-series (arm64).\\${ext}\"",
+    "pack:mac-x64": "npm run build && electron-builder --mac --x64 -c.mac.artifactName=\"\\${productName}-\\${version}-macOS Intel (x64).\\${ext}\"",
+    "pack:mac-universal": "npm run build && electron-builder --mac --arm64 --x64",
+    "pack:win-x64": "npm run build && electron-builder --win --x64 -c.win.artifactName=\"\\${productName}-Setup-\\${version}-Windows (win).\\${ext}\"",
+    "pack:linux-x64": "npm run build && electron-builder --linux --x64 -c.linux.artifactName=\"\\${productName}-\\${version}-Linux (linux).\\${ext}\"",
+    "pack:all": "npm run build && electron-builder --mac --arm64 -c.mac.artifactName=\"\\${productName}-\\${version}-macOS M-series (arm64).\\${ext}\" && electron-builder --mac --x64 -c.mac.artifactName=\"\\${productName}-\\${version}-macOS Intel (x64).\\${ext}\" && electron-builder --win --x64 -c.win.artifactName=\"\\${productName}-Setup-\\${version}-Windows (win).\\${ext}\" && electron-builder --linux --x64 -c.linux.artifactName=\"\\${productName}-\\${version}-Linux (linux).\\${ext}\""
+  },
+  "dependencies": {
+    "@google/genai": "^1.50.1",
+    "archiver": "^7.0.1",
+    "axios": "^1.15.0",
+    "diff-match-patch": "^1.0.5",
+    "electron-store": "^8.1.0",
+    "electron-updater": "^6.8.3",
+    "extract-zip": "^2.0.1",
+    "node-web-audio-api": "^1.0.8"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "electron": "^33.4.11",
+    "electron-builder": "^26.8.1",
+    "shell-quote": "^1.8.4",
+    "vite": "^5.0.0",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.clipflow.app",
+    "productName": "ClipFlow",
+    "afterPack": "scripts/verify-packaged-runtime.cjs",
+    "npmRebuild": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "golsaysea",
+        "repo": "videokit-Y",
+        "channel": "latest"
+      }
+    ],
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "bin/**/*",
+      "src/reels-subtitle-processor.js",
+      "src/reels-presets-init.js",
+      "src/reels-overlay.js",
+      "src/reels-branch-panels.js",
+      "src/reels-intro-assets.js",
+      "src/reels-xmas-canva-stickers.js",
+      "src/reels-xmas-canva-frames.js",
+      "src/reels-xmas-corner-pack.js",
+      "src/reels-story-stickers.js",
+      "src/reels-xmas-clay-stickers.js",
+      "src/reels-intro-audio.js",
+      "src/reels-xmas-ae-intros.js",
+      "src/reels-xmas-viral-pack.js",
+      "src/reels-capcut-pro-intros.js",
+      "src/reels-hook-chromakey.js",
+      "src/reels-hook-panel.js",
+      "src/reels-dev-batch-planner.js",
+      "src/reels-ambient-audio.js",
+      "src/reels-royalty-audio.js",
+      "src/reels-canvas-renderer.js",
+      "src/reels-ae-typography.js",
+      "scripts/cloudflare-hub-worker.js",
+      "scripts/cloudflare-hub-simple-worker.js"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "assets/icon.icns",
+      "extraResources": [
+        {
+          "from": "backend",
+          "to": "backend",
+          "filter": [
+            "**/*.json",
+            "!uploads/**",
+            "!**/__pycache__/**",
+            "!*.py",
+            "!elevenlabs_settings.json",
+            "!gladia_keys.json",
+            "!gemini_keys.json",
+            "!transcription_providers.json",
+            "!ai_agent_settings.json",
+            "!cloud_hub_settings.json",
+            "!ai_director_memory.json",
+            "!agent_memory_v2.json",
+            "!.env",
+            "!.env.*"
+          ]
+        },
+        {
+          "from": "assets",
+          "to": "assets",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "vendor/darwin/ffmpeg",
+          "to": "vendor/ffmpeg",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "vendor/darwin/python",
+          "to": "vendor/python",
+          "filter": [
+            "**/*",
+            "!**/__pycache__/**",
+            "!**/test/**",
+            "!**/tests/**"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-macOS-${arch}.${ext}",
+      "identity": "-"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "backend",
+          "to": "backend",
+          "filter": [
+            "**/*.json",
+            "!uploads/**",
+            "!**/__pycache__/**",
+            "!*.py",
+            "!elevenlabs_settings.json",
+            "!gladia_keys.json",
+            "!gemini_keys.json",
+            "!transcription_providers.json",
+            "!ai_agent_settings.json",
+            "!cloud_hub_settings.json",
+            "!ai_director_memory.json",
+            "!agent_memory_v2.json",
+            "!.env",
+            "!.env.*"
+          ]
+        },
+        {
+          "from": "assets",
+          "to": "assets",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "vendor/windows/ffmpeg",
+          "to": "vendor/ffmpeg",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "vendor/windows/python",
+          "to": "vendor/python",
+          "filter": [
+            "**/*",
+            "!get-pip.py",
+            "!**/__pycache__/**",
+            "!**/test/**",
+            "!**/tests/**"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "artifactName": "${productName}-${version}-Linux-${arch}.${ext}",
+      "icon": "assets/icon.png",
+      "category": "AudioVideo",
+      "extraResources": [
+        {
+          "from": "backend",
+          "to": "backend",
+          "filter": [
+            "**/*.json",
+            "!uploads/**",
+            "!**/__pycache__/**",
+            "!*.py",
+            "!elevenlabs_settings.json",
+            "!gladia_keys.json",
+            "!gemini_keys.json",
+            "!transcription_providers.json",
+            "!ai_agent_settings.json",
+            "!cloud_hub_settings.json",
+            "!ai_director_memory.json",
+            "!agent_memory_v2.json",
+            "!.env",
+            "!.env.*"
+          ]
+        },
+        {
+          "from": "assets",
+          "to": "assets",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "vendor/linux/ffmpeg",
+          "to": "vendor/ffmpeg",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    },
+    "extraResources": [
+      {
+        "from": "third-party",
+        "to": "third-party",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "docs/DEPENDENCY_LICENSE_AUDIT.md",
+        "to": "DEPENDENCY_LICENSE_AUDIT.md"
+      },
+      {
+        "from": "resources/export-cpu-budget.js",
+        "to": "export-cpu-budget.js"
+      },
+      {
+        "from": "electron/services/edge_tts_bridge.py",
+        "to": "edge-tts/edge_tts_bridge.py"
+      },
+      {
+        "from": "videokit_cli.py",
+        "to": "faster-whisper/videokit_cli.py"
+      },
+      {
+        "from": "resources/fonts",
+        "to": "fonts",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  }
+}

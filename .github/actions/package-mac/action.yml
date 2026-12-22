@@ -1,0 +1,50 @@
+name: 'Build and Package macOS'
+description: 'Build frontend, prepare runtime, run compatibility checks, and package macOS artifact for a given architecture.'
+inputs:
+  arch:
+    description: 'Target macOS architecture (arm64 or x64)'
+    required: true
+  github-token:
+    description: 'GitHub token passed to electron-builder'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: '22'
+        cache: 'npm'
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+    - name: Prepare verified native Python and FFmpeg
+      shell: bash
+      run: node scripts/prepare-macos-runtime.cjs ${{ inputs.arch }}
+    - name: Build and test
+      shell: bash
+      run: |
+        node scripts/check-security-boundaries.cjs
+        node scripts/check-safe-extract.cjs
+        node scripts/check-batch-preview-follow.cjs
+        node scripts/check-scroll-preset-duration.cjs
+        npm run build
+    - name: Package macOS
+      shell: bash
+      run: npx electron-builder --mac --${{ inputs.arch }} --publish never
+      env:
+        CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        GH_TOKEN: ${{ inputs.github-token }}
+    - name: Preserve architecture-specific update metadata
+      shell: bash
+      run: node -e "const fs=require('fs'),path=require('path'),yaml=require('js-yaml'); const ymlName=fs.readdirSync('dist-electron').find(f=>f.endsWith('-mac.yml')||f==='latest-mac.yml'); fs.writeFileSync('dist-electron/latest-mac-${{ inputs.arch }}.json',JSON.stringify(yaml.load(fs.readFileSync(path.join('dist-electron',ymlName),'utf8'))))"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: macos-${{ inputs.arch }}-builds
+        path: |
+          dist-electron/*.dmg
+          dist-electron/*.zip
+          dist-electron/*.blockmap
+          dist-electron/latest-mac-*.json
+        if-no-files-found: error
+        retention-days: 30

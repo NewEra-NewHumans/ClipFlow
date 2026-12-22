@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ClipFlow - 视频工坊</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .splash-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .splash-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 86% 16%, rgba(250, 204, 21, 0.20) 0%, rgba(250, 204, 21, 0) 44%),
+      radial-gradient(circle at 14% 88%, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0) 48%),
+      linear-gradient(145deg, #07120e 0%, #0b1926 52%, #131126 100%);
+    border: 1px solid rgba(250, 204, 21, 0.34);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 30px 24px;
+    color: #f8fafc;
+    animation: cardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .splash-card.fade-out {
+    opacity: 0;
+    transform: scale(0.98);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .star-field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fef08a;
+    opacity: 0.45;
+    animation: twinkle 2.4s ease-in-out infinite;
+  }
+  .star.s1 { top: 22px; left: 68%; animation-delay: 0s; }
+  .star.s2 { top: 58px; left: 84%; width: 4px; height: 4px; animation-delay: 0.6s; }
+  .star.s3 { top: 112px; left: 76%; animation-delay: 1.2s; }
+  .star.s4 { top: 38px; left: 46%; width: 2.5px; height: 2.5px; animation-delay: 1.7s; }
+  .star.s5 { top: 168px; left: 90%; animation-delay: 0.9s; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.22; transform: scale(0.8); }
+    50% { opacity: 0.92; transform: scale(1.35); }
+  }
+  .brand-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .logo-wrap {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .logo-halo {
+    position: absolute;
+    inset: -8px;
+    border-radius: 22px;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.34), rgba(56, 189, 248, 0.14) 55%, transparent 74%);
+    filter: blur(8px);
+    animation: pulseHalo 2.6s ease-in-out infinite;
+  }
+  @keyframes pulseHalo {
+    0%, 100% { opacity: 0.65; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+  .logo-svg {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+  }
+  .title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .title-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .app-name {
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    background: linear-gradient(95deg, #ffffff 0%, #fef08a 58%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .ver-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.42);
+    color: #fde68a;
+    letter-spacing: 0.4px;
+  }
+  .tagline {
+    font-size: 12.5px;
+    color: rgba(226, 232, 240, 0.82);
+    letter-spacing: 0.3px;
+  }
+  .feature-pills {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .pill {
+    font-size: 10.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(226, 232, 240, 0.78);
+  }
+  .progress-zone {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .status-text {
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-pct {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #fde047;
+    flex-shrink: 0;
+  }
+  .bar-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.10);
+    overflow: hidden;
+  }
+  .bar-fill {
+    position: relative;
+    height: 100%;
+    width: 14%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981 0%, #38bdf8 48%, #facc15 100%);
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+  }
+  .bar-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: shimmer 1.3s linear infinite;
+  }
+  @keyframes shimmer {
+    to { transform: translateX(100%); }
+  }
+  .footer-note {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.72);
+  }
+</style>
+</head>
+<body>
+  <div class="splash-shell">
+    <div class="splash-card" id="splash-card">
+      <div class="star-field">
+        <span class="star s1"></span>
+        <span class="star s2"></span>
+        <span class="star s3"></span>
+        <span class="star s4"></span>
+        <span class="star s5"></span>
+      </div>
+
+      <div class="brand-row">
+        <div class="logo-wrap">
+          <div class="logo-halo"></div>
+          <svg class="logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+            <defs>
+              <linearGradient id="cf-sp-bg" x1="32" y1="32" x2="480" y2="480" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0a0e29"/>
+                <stop offset="55%" stop-color="#191b4c"/>
+                <stop offset="100%" stop-color="#3b1d5e"/>
+              </linearGradient>
+              <radialGradient id="cf-sp-glow" cx="410" cy="70" r="210" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/>
+                <stop offset="55%" stop-color="#a855f7" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#0a0e29" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="cf-sp-outer" x1="150" y1="100" x2="380" y2="390" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#e0e7ff" stop-opacity="0.92"/>
+                <stop offset="50%" stop-color="#60a5fa" stop-opacity="0.62"/>
+                <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.5"/>
+              </linearGradient>
+              <linearGradient id="cf-sp-inner" x1="196" y1="148" x2="396" y2="310" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="50%" stop-color="#fb7185"/>
+                <stop offset="100%" stop-color="#fb923c"/>
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#cf-sp-bg)"/>
+            <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#cf-sp-glow)"/>
+            <path d="M148 118 C148 98 170 88 188 98 L402 224 C420 235 420 263 402 274 L188 400 C170 410 148 400 148 380 Z" fill="url(#cf-sp-outer)"/>
+            <path d="M204 166 C204 150 222 142 236 150 L394 236 C408 244 408 266 394 274 L236 360 C222 368 204 360 204 344 Z" fill="url(#cf-sp-inner)"/>
+          </svg>
+        </div>
+        <div class="title-block">
+          <div class="title-line">
+            <span class="app-name">ClipFlow</span>
+            <span class="ver-badge" id="splash-version">Pro</span>
+          </div>
+          <div class="tagline">视频工坊 · AI 批量 Reels · 智能字幕创作工作台</div>
+        </div>
+      </div>
+
+      <div class="feature-pills">
+        <span class="pill">⚡ 极速直通渲染</span>
+        <span class="pill">🎄 圣诞边框 & 贴纸库</span>
+        <span class="pill">🎙️ AI 语音 & 听译</span>
+      </div>
+
+      <div class="progress-zone">
+        <div class="status-row">
+          <span class="status-text" id="splash-status">正在启动核心引擎...</span>
+          <span class="status-pct" id="splash-pct">14%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="splash-bar"></div>
+        </div>
+        <div class="footer-note">
+          <span>正在并行预加载组件与工作区</span>
+          <span id="splash-mode">Desktop Studio</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const ver = params.get('v');
+      const mode = params.get('mode');
+      const verEl = document.getElementById('splash-version');
+      const modeEl = document.getElementById('splash-mode');
+      if (ver && verEl) verEl.textContent = ver.startsWith('v') ? ver : ('v' + ver);
+      if (mode && modeEl) modeEl.textContent = mode;
+
+      let currentPct = 14;
+      window.__vkUpdateSplash = function(pct, text) {
+        const nextPct = Math.max(currentPct, Math.min(100, Math.round(Number(pct) || currentPct)));
+        currentPct = nextPct;
+        const bar = document.getElementById('splash-bar');
+        const pctEl = document.getElementById('splash-pct');
+        const statusEl = document.getElementById('splash-status');
+        if (bar) bar.style.width = nextPct + '%';
+        if (pctEl) pctEl.textContent = nextPct + '%';
+        if (text && statusEl) statusEl.textContent = String(text);
+      };
+      window.__vkFadeOutSplash = function() {
+        const card = document.getElementById('splash-card');
+        if (card) card.classList.add('fade-out');
+      };
+    })();
+  </script>
+</body>
+</html>

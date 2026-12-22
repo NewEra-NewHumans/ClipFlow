@@ -1,0 +1,2 @@
+-c constraints-security.txt
+edge-tts>=7.3.1,<8.0.0
