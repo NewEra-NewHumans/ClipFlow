@@ -147,7 +147,7 @@ jobs:
 
   build-mac-x64:
     name: 🍎 macOS (x64)
-    runs-on: macos-15-intel
+    runs-on: macos-latest-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/package-mac
@@ -157,7 +157,7 @@ jobs:
 
   build-mac-arm64:
     name: 🍎 macOS (arm64 · macos-15)
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/package-mac
@@ -168,8 +168,8 @@ jobs:
   build-mac-arm64-fallback:
     name: 🍎 macOS (arm64 · macos-26 fallback)
     needs: [build-mac-arm64]
-    if: ${{ always() && !cancelled() && (needs.build-mac-arm64.result == 'failure' || needs.build-mac-arm64.result == 'cancelled') }}
-    runs-on: macos-26
+    if: ${{ always() && (needs.build-mac-arm64.result == 'failure' || needs.build-mac-arm64.result == 'cancelled') }}
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/package-mac
