@@ -1,7 +1,6 @@
 name: Release Windows, macOS and Linux
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
