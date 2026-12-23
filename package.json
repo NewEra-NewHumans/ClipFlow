@@ -146,15 +146,21 @@
           ]
         }
       ],
-      "artifactName": "${productName}-${version}-macOS-${arch}.${ext}",
+      "artifactName": "${productName}-${version}-Mac-${arch}-Portable.${ext}",
       "identity": "-"
+    },
+    "dmg": {
+      "artifactName": "${productName}-${version}-Mac-${arch}-Installer.${ext}"
+    },
+    "nsis": {
+      "artifactName": "${productName}-${version}-Win-Setup.${ext}"
     },
     "win": {
       "target": [
         "nsis",
         "zip"
       ],
-      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "artifactName": "${productName}-${version}-Win-Portable.${ext}",
       "icon": "assets/icon.ico",
       "extraResources": [
         {

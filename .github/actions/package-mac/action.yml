@@ -38,13 +38,21 @@ runs:
     - name: Preserve architecture-specific update metadata
       shell: bash
       run: node -e "const fs=require('fs'),path=require('path'),yaml=require('js-yaml'); const ymlName=fs.readdirSync('dist-electron').find(f=>f.endsWith('-mac.yml')||f==='latest-mac.yml'); fs.writeFileSync('dist-electron/latest-mac-${{ inputs.arch }}.json',JSON.stringify(yaml.load(fs.readFileSync(path.join('dist-electron',ymlName),'utf8'))))"
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+    - name: Upload macOS Installer
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
-        name: macos-${{ inputs.arch }}-builds
+        name: macos-${{ inputs.arch }}-installer
         path: |
           dist-electron/*.dmg
-          dist-electron/*.zip
           dist-electron/*.blockmap
           dist-electron/latest-mac-*.json
+        if-no-files-found: error
+        retention-days: 30
+    - name: Upload macOS Portable
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: macos-${{ inputs.arch }}-portable
+        path: |
+          dist-electron/*-Portable.zip
         if-no-files-found: error
         retention-days: 30

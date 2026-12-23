@@ -132,16 +132,22 @@ jobs:
       - name: Include release notes
         shell: pwsh
         run: Copy-Item docs/RELEASE_4.4.43.md dist-electron/RELEASE_NOTES.md
-      - name: 📤 上传 Windows 产物
+      - name: 📤 上传 Windows 安装版
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: windows-builds
+          name: windows-installer
           path: |
-            dist-electron/*.zip
             dist-electron/*.exe
             dist-electron/*.yml
             dist-electron/RELEASE_NOTES.md
             dist-electron/*.blockmap
+          retention-days: 30
+      - name: 📤 上传 Windows 免安装版
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-portable
+          path: |
+            dist-electron/*-Portable.zip
           retention-days: 30
 
   build-mac-x64:
