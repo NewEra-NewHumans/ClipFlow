@@ -1,5 +1,7 @@
 name: Release Windows, macOS and Linux
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -233,7 +235,7 @@ jobs:
       ${{ always() && startsWith(github.ref, 'refs/tags/v') &&
       needs.build-windows.result == 'success' &&
       needs.build-linux.result == 'success' &&
-      needs.build-mac-x64.result == 'success' }}
+      (needs.build-mac-arm64.result == 'success' || needs.build-mac-x64.result == 'success') }}
 
     permissions:
       id-token: write
@@ -260,14 +262,23 @@ jobs:
           import json, shutil
           from pathlib import Path
           root = Path('all-builds')
-          intel = json.loads((root / 'latest-mac-x64.json').read_text())
           arm_path = root / 'latest-mac-arm64.json'
-          if arm_path.is_file():
-              arm = json.loads(arm_path.read_text())
-              assert intel['version'] == arm['version']
-              intel['files'] += arm['files']
-          for entry in intel['files']:
-              assert (root / entry['url']).is_file(), entry['url']
+          intel_path = root / 'latest-mac-x64.json'
+          mac_meta = None
+          if intel_path.is_file():
+              mac_meta = json.loads(intel_path.read_text())
+              if arm_path.is_file():
+                  arm = json.loads(arm_path.read_text())
+                  assert mac_meta['version'] == arm['version']
+                  mac_meta['files'] += arm['files']
+          elif arm_path.is_file():
+              mac_meta = json.loads(arm_path.read_text())
+          if mac_meta is not None:
+              for entry in mac_meta['files']:
+                  assert (root / entry['url']).is_file(), entry['url']
+              (root / 'latest-mac.json').write_text(json.dumps(mac_meta, indent=2) + '\n') if False else None
+              (root / 'latest-mac.yml').write_text(json.dumps(mac_meta, indent=2) + '\n')
+          intel = mac_meta or {}
           (root / 'latest-mac.yml').write_text(json.dumps(intel, indent=2) + '\n')
           for file in root.glob('latest-mac-*.json'):
               file.unlink()
