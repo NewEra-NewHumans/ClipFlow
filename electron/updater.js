@@ -524,6 +524,12 @@ function getPushFeedUrl() {
 
 function setPushFeedUrl(url) {
     const clean = String(url || '').trim();
+    if (clean) {
+        const parsed = new URL(clean);
+        if (parsed.protocol !== 'https:') {
+            throw new Error('更新推送源仅支持 HTTPS 协议，禁止明文 HTTP');
+        }
+    }
     try {
         if (store) store.set('pushFeedUrl', clean);
     } catch (_) {}
@@ -538,6 +544,10 @@ function setPushFeedUrl(url) {
 async function fetchCustomPushFeed() {
     const feedUrl = getPushFeedUrl();
     if (!feedUrl) return null;
+    const parsedFeed = new URL(feedUrl);
+    if (parsedFeed.protocol !== 'https:') {
+        throw new Error('更新推送源仅支持 HTTPS 协议');
+    }
     const sep = feedUrl.includes('?') ? '&' : '?';
     const res = await fetch(`${feedUrl}${sep}_t=${Date.now()}`, {
         headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache', 'Accept': 'application/json' },
@@ -548,6 +558,10 @@ async function fetchCustomPushFeed() {
     const nextVer = String(data?.version || '').replace(/^v/i, '').trim();
     const zipUrl = String(data?.zipUrl || data?.url || '').trim();
     if (!nextVer || !zipUrl) return null;
+    const parsedZip = new URL(zipUrl);
+    if (parsedZip.protocol !== 'https:') {
+        throw new Error('更新包下载地址仅支持 HTTPS 协议');
+    }
     const curVer = String(app.getVersion() || '1.0.0').replace(/^v/i, '');
     if (compareVersions(nextVer, curVer) <= 0) return null;
     return {

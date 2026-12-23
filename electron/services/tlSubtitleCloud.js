@@ -44,10 +44,21 @@ function getConfig() {
     }
 }
 
+function _assertSafeHttpsUrl(rawUrl, allowLocalhost = false) {
+    const parsed = new URL(String(rawUrl || '').trim());
+    const isLocal = allowLocalhost && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+    if (parsed.protocol !== 'https:' && !isLocal) {
+        throw new Error(`出于安全限制，仅允许 HTTPS 协议地址（当前: ${parsed.protocol}）`);
+    }
+    return parsed.toString().replace(/\/+$/, '');
+}
+
 function saveConfig(next = {}) {
     const cur = getConfig();
+    const rawUrl = String(next.baseUrl || cur.baseUrl || DEFAULT_CLOUD_URL).trim();
+    const safeUrl = _assertSafeHttpsUrl(rawUrl, true);
     const merged = {
-        baseUrl: String(next.baseUrl || cur.baseUrl || DEFAULT_CLOUD_URL).trim().replace(/\/+$/, '') || DEFAULT_CLOUD_URL,
+        baseUrl: safeUrl || DEFAULT_CLOUD_URL,
         autoSync: typeof next.autoSync === 'boolean' ? next.autoSync : cur.autoSync,
         pollIntervalMs: Number(next.pollIntervalMs) >= 60000 ? Number(next.pollIntervalMs) : cur.pollIntervalMs,
     };
@@ -146,17 +157,22 @@ async function checkSyncStatus() {
 async function downloadAssetToLocal(rawUrl, preferredName = '') {
     const { baseUrl } = getConfig();
     const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `${baseUrl}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+    _assertSafeHttpsUrl(targetUrl, true);
     const res = await fetch(targetUrl, {
         headers: { 'User-Agent': CLOUD_USER_AGENT, 'Cache-Control': 'no-cache' },
         signal: AbortSignal.timeout(60000),
     });
     if (!res.ok) throw new Error(`下载失败: HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
-    const destDir = path.join(_getUserDataDir(), 'tl-cloud-assets');
+    const destDir = path.resolve(_getUserDataDir(), 'tl-cloud-assets');
     fs.mkdirSync(destDir, { recursive: true });
     const urlName = path.basename(targetUrl.split('?')[0]) || `asset_${Date.now()}.webm`;
-    const safeName = (preferredName || urlName).replace(/[\\/:*?"<>|]/g, '_');
-    const outPath = path.join(destDir, safeName);
+    const baseName = path.basename(String(preferredName || urlName)).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+    const safeName = (!baseName || baseName === '.' || baseName === '..') ? `asset_${Date.now()}.webm` : baseName;
+    const outPath = path.resolve(destDir, safeName);
+    if (!outPath.startsWith(destDir + path.sep)) {
+        throw new Error('非法文件名：检测到路径穿越');
+    }
     fs.writeFileSync(outPath, buf);
     return { ok: true, filePath: outPath, size: buf.length };
 }
