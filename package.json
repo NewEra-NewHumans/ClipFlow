@@ -40,7 +40,7 @@
     "electron-store": "^8.1.0",
     "electron-updater": "^6.8.3",
     "extract-zip": "^2.0.1",
-    "node-web-audio-api": "^1.0.8"
+    "node-web-audio-api": "^2.3.0"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
